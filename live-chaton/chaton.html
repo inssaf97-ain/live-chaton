@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live chaton QuizDin</title>
+<meta name="claude:search" content="Télécommande pour un live TikTok avec une vidéo de fond qui tourne en boucle : chaque bouton fait jouer une courte vidéo d'action (le chaton mange, fait coucou, se fait caresser) puis revient au fond. Une deuxième fenêtre « écran du live » montre seulement la vidéo, avec un message de remerciement et la liste des cadeaux. Ressemble à un animal virtuel interactif en direct.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d0f1e;--panel:#2b1630;--line:#4d2b55;--ink:#fff3f8;--soft:#d9b3cc;--pink:#ff5fa2;--gold:#ffd166;--ok:#5be3a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= ÉCRAN DU LIVE ================= -->
+<style>
+#screen{display:none;position:fixed;inset:0;background:#000;overflow:hidden}
+body.ecran #screen{display:block}body.ecran #remote{display:none}
+#stage{position:absolute;left:50%;top:50%;width:540px;height:960px;overflow:hidden;background:#000}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .18s}
+#stage video.act{opacity:0}#stage video.act.on{opacity:1}
+#title{position:absolute;left:20px;right:20px;top:22px;text-align:center;font-size:30px;font-weight:700;line-height:1.1;color:#fff;text-shadow:0 2px 10px rgba(120,0,60,.75),0 0 3px #000}
+#banner{position:absolute;left:24px;right:24px;top:110px;display:flex;justify-content:center;transform:translateY(-200%);transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
+#banner.on{transform:none}
+#banner div{background:linear-gradient(135deg,#ff5fa2,#ff9a5f);border:4px solid #fff;border-radius:26px;padding:10px 26px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+#banner small{display:block;font-size:24px;font-weight:600}
+#banner b{display:block;font-size:42px;line-height:1.05;overflow-wrap:anywhere}
+#menu{position:absolute;left:12px;right:12px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#menu span{background:rgba(255,255,255,.85);color:#7a1d4f;border-radius:99px;padding:4px 12px;font-size:17px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#menu span b{color:#e0306f}
+#unmute{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);font-size:30px;font-weight:700;text-align:center;cursor:pointer;padding:30px}
+#unmute.on{display:grid}
+</style>
+<div id="screen"><div id="stage">
+  <video id="idle" loop playsinline preload="auto"></video>
+  <div id="acts"></div>
+  <div id="title"></div>
+  <div id="banner"><div><small id="bs"></small><b id="bn"></b></div></div>
+  <div id="menu"></div>
+  <audio id="mus" preload="auto"></audio>
+  <div id="unmute">Clique ici une fois<br>pour activer le son</div>
+</div></div>
+
+<!-- ================= TÉLÉCOMMANDE ================= -->
+<style>
+#remote{max-width:1100px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+h1{margin:0;font-size:32px;line-height:1.05}h1 span{color:var(--pink)}
+.st{padding:8px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-weight:600}
+.st.ok{color:var(--ok)}.st.no{color:#ff8fa8}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:600}
+.btn.main{background:var(--pink);border-color:var(--pink);color:#fff}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:12px}
+.box h2{margin:0;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.soft{color:var(--soft);font-size:15px}
+input[type=text]{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#1a0c1c;padding:0 12px;font-size:16px}
+label.ck{display:inline-flex;align-items:center;gap:6px;color:var(--soft)}
+label.file{display:inline-flex;align-items:center;min-height:40px;border-radius:10px;border:1px dashed var(--soft);padding:0 12px;cursor:pointer;color:var(--soft);font-size:15px}
+label.file input{display:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:#1a0c1c;border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.card .play{min-height:64px;border-radius:14px;border:0;background:linear-gradient(135deg,#ff5fa2,#ff9a5f);color:#fff;font-size:20px;font-weight:700;cursor:pointer;line-height:1.1;padding:6px 10px}
+.card .play small{display:block;font-size:14px;font-weight:600;opacity:.9}
+.card input[type=text]{min-height:38px;font-size:15px}
+.card .del{justify-self:end;background:none;border:0;color:#ff8fa8;cursor:pointer;font-size:14px;min-height:32px}
+#queue{font-weight:600}
+</style>
+<main id="remote">
+  <header>
+    <h1>Live <span>chaton</span></h1>
+    <div class="row">
+      <span class="st no" id="conn">Écran du live fermé</span>
+      <button class="btn main" id="open">📺 Ouvrir l'écran du live</button>
+    </div>
+  </header>
+
+  <section class="box">
+    <h2>Qui a envoyé le cadeau ? <span class="soft">(facultatif)</span></h2>
+    <div class="row">
+      <input type="text" id="who" placeholder="Pseudo (touche P)" autocomplete="off" style="width:240px">
+      <label class="ck"><input type="checkbox" id="showBanner" checked> Afficher « Merci » à l'écran</label>
+      <span class="soft">Puis clique sur l'action, ou appuie sur sa touche 1, 2, 3…</span>
+    </div>
+    <div class="row"><span id="queue" class="soft">Rien en cours</span><button class="btn" id="clear">Vider la file d'attente</button></div>
+  </section>
+
+  <section class="box">
+    <h2>Les actions</h2>
+    <div id="grid"></div>
+    <div class="row"><button class="btn" id="add">+ Ajouter une action</button><span class="soft">Pour changer une vidéo, clique sur « Changer la vidéo ». Elle reste enregistrée dans ce navigateur.</span></div>
+  </section>
+
+  <section class="box">
+    <h2>Musique</h2>
+    <div class="row">
+      <label class="file">♪ Choisir mes musiques (une ou plusieurs)<input type="file" id="musFile" accept="audio/*" multiple></label>
+      <button class="btn" id="musPlay">⏯ Lecture / Pause</button>
+      <button class="btn" id="musNext">⏭ Suivante</button>
+      <button class="btn" id="musDel">Retirer les musiques</button>
+    </div>
+    <div class="row">
+      <label class="ck"><input type="checkbox" id="musicOn" checked> Musique activée</label>
+      <label class="ck">Volume <input type="range" id="musicVol" min="0" max="1" step="0.05" style="width:140px"></label>
+      <label class="ck"><input type="checkbox" id="duck" checked> Baisser la musique pendant les actions</label>
+    </div>
+    <div class="soft" id="musList">Aucune musique choisie</div>
+  </section>
+
+  <section class="box">
+    <h2>Vidéo de fond et réglages</h2>
+    <div class="row">
+      <span>Vidéo de fond : <b id="idleName"></b></span>
+      <label class="file">Changer la vidéo de fond<input type="file" id="idleFile" accept="video/*"></label>
+      <button class="btn" id="idleReset">Remettre celle d'origine</button>
+    </div>
+    <div class="row">
+      <label class="ck"><input type="checkbox" id="idleSound" checked> Son de la vidéo de fond</label>
+      <label class="ck"><input type="checkbox" id="actSound" checked> Son des actions</label>
+      <label class="ck"><input type="checkbox" id="showMenu" checked> Afficher la liste des cadeaux à l'écran</label>
+    </div>
+    <div class="row">
+      <label class="ck"><input type="checkbox" id="showTitle" checked> Texte en haut :</label>
+      <input type="text" id="titleTxt" style="flex:1;min-width:220px">
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const isScreen=location.hash==='#ecran';
+const bc='BroadcastChannel'in window?new BroadcastChannel('quizdin-chaton'):null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- réglages (gardés dans le navigateur) ---------- */
+const DEF={title:'Envoie un cadeau pour faire réagir le chaton !',showTitle:true,showMenu:true,showBanner:true,idleSound:true,actSound:true,idleName:'',musicOn:true,musicVol:0.4,duck:true,musicNames:[],
+  actions:[
+   {id:'a1',name:'Il mange un gâteau',gift:'Donut',src:'videos/gateau.mp4'},
+   {id:'a2',name:'Il fait coucou',gift:'Cœur',src:'videos/coucou.mp4'},
+   {id:'a3',name:'Caresse sur la tête',gift:'Rose',src:'videos/tete.mp4'},
+   {id:'a4',name:'Caresse sur la joue',gift:'TikTok',src:'videos/caresse.mp4'},
+   {id:'a5',name:'Il pleure',gift:'',src:'videos/pleure.mp4'}]};
+function loadCfg(){try{const c=JSON.parse(localStorage.getItem('qc-cfg'));if(c&&c.actions)return Object.assign({},DEF,c)}catch(e){}return JSON.parse(JSON.stringify(DEF))}
+let cfg=loadCfg();
+function saveCfg(){try{localStorage.setItem('qc-cfg',JSON.stringify(cfg))}catch(e){}}
+
+/* ---------- vidéos choisies par l'utilisateur (IndexedDB) ---------- */
+function db(){return new Promise((res,rej)=>{const r=indexedDB.open('quizdin-chaton',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('v',mode),q=fn(t.objectStore('v'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}
+const vPut=(k,b)=>idb('readwrite',s=>s.put(b,k)),vGet=k=>idb('readonly',s=>s.get(k)).catch(()=>null),vDel=k=>idb('readwrite',s=>s.delete(k));
+
+/* ================= ÉCRAN ================= */
+if(isScreen){
+  document.body.classList.add('ecran');document.title='ÉCRAN LIVE chaton';
+  const stage=$('stage'),idle=$('idle'),acts=$('acts');
+  const fit=()=>{const s=Math.min(innerWidth/540,innerHeight/960);stage.style.transform=`translate(-50%,-50%) scale(${s})`};
+  addEventListener('resize',fit);fit();
+  let urls=[],vids={},queue=[],busy=null,bT;
+  async function srcOf(key,fallback){const b=await vGet(key);if(b){const u=URL.createObjectURL(b);urls.push(u);return u}return fallback}
+  function drawText(){
+    $('title').textContent=cfg.showTitle?cfg.title:'';
+    $('menu').innerHTML=cfg.showMenu?cfg.actions.filter(a=>a.gift).map(a=>`<span><b>${esc(a.gift)}</b> = ${esc(a.name)}</span>`).join(''):'';
+    idle.muted=!cfg.idleSound;for(const v of Object.values(vids))v.muted=!cfg.actSound;
+    if(typeof musVol==='function'){musVol();if(!cfg.musicOn)mus.pause();else if(mus.paused&&musUrls.length&&!mus.dataset.user)playMusic()}}
+  async function loadVideos(){
+    urls.forEach(u=>URL.revokeObjectURL(u));urls=[];queue=[];busy=null;
+    idle.src=await srcOf('idle','videos/fond.mp4');
+    acts.innerHTML='';vids={};
+    for(const a of cfg.actions){const v=document.createElement('video');v.className='act';v.playsInline=true;v.preload='auto';
+      v.src=await srcOf(a.id,a.src||'');v.onended=()=>done(a.id);acts.appendChild(v);vids[a.id]=v}
+    drawText();startIdle();report()}
+  const mus=$('mus');let tracks=[],tIdx=0,musUrls=[];
+  async function loadMusic(){musUrls.forEach(u=>URL.revokeObjectURL(u));musUrls=[];mus.pause();
+    const list=await vGet('music');tracks=Array.isArray(list)?list:[];tIdx=0;
+    if(tracks.length){musUrls=tracks.map(b=>URL.createObjectURL(b));setTrack(0);if(cfg.musicOn)playMusic()}else mus.removeAttribute('src');report()}
+  function setTrack(i){if(!musUrls.length)return;tIdx=(i+musUrls.length)%musUrls.length;mus.src=musUrls[tIdx];mus.loop=musUrls.length===1}
+  function musVol(){mus.volume=Math.max(0,Math.min(1,cfg.musicVol*(busy&&cfg.duck?.3:1)))}
+  function playMusic(){if(!musUrls.length)return;musVol();mus.play().catch(()=>$('unmute').classList.add('on'))}
+  mus.onended=()=>{setTrack(tIdx+1);playMusic()};
+  function startIdle(){idle.muted=!cfg.idleSound;idle.play().catch(()=>{idle.muted=true;idle.play().catch(()=>{});if(cfg.idleSound||cfg.actSound)$('unmute').classList.add('on')})}
+  $('unmute').onclick=()=>{$('unmute').classList.remove('on');idle.muted=!cfg.idleSound;idle.play().catch(()=>{});if(cfg.musicOn)playMusic()};
+  function banner(s,n){$('bs').textContent=s;$('bn').textContent=n;$('banner').classList.add('on');clearTimeout(bT);bT=setTimeout(()=>$('banner').classList.remove('on'),4500)}
+  function next(){
+    if(busy||!queue.length){report();return}
+    const job=queue.shift(),v=vids[job.id],a=cfg.actions.find(x=>x.id===job.id);
+    if(!v||!a||!v.src){next();return}
+    busy=job.id;v.currentTime=0;v.muted=!cfg.actSound;
+    if(job.banner)banner(job.banner[0],job.banner[1]);
+    const show=()=>{v.classList.add('on');if(cfg.actSound)idle.volume=0;musVol()};
+    v.play().then(show).catch(()=>{v.muted=true;v.play().then(show).catch(()=>done(job.id))});
+    report()}
+  function done(id){const v=vids[id];if(v){v.classList.remove('on');v.pause()}idle.volume=1;busy=null;musVol();setTimeout(next,250)}
+  function report(){if(bc)bc.postMessage({t:'state',busy:busy?(cfg.actions.find(a=>a.id===busy)||{}).name:'',queue:queue.length,track:tracks.length?`${(cfg.musicNames||[])[tIdx]||'Musique'}${mus.paused?' (en pause)':''}`:''})}
+  setInterval(report,2000);
+  if(bc)bc.onmessage=e=>{const d=e.data||{};
+    if(d.t==='cfg'){cfg=loadCfg();drawText()}
+    else if(d.t==='videos'){cfg=loadCfg();loadVideos()}
+    else if(d.t==='play'){if(queue.length<30){queue.push(d);next()}}
+    else if(d.t==='clear'){queue=[];report()}
+    else if(d.t==='music'){cfg=loadCfg();if(d.cmd==='reload')loadMusic();
+      else if(d.cmd==='toggle'){if(mus.paused){delete mus.dataset.user;playMusic()}else{mus.pause();mus.dataset.user='1'}report()}
+      else if(d.cmd==='next'&&musUrls.length){setTrack(tIdx+1);delete mus.dataset.user;playMusic();report()}}};
+  loadVideos();loadMusic();
+}
+
+/* ================= TÉLÉCOMMANDE ================= */
+else{
+  const send=m=>{if(bc)bc.postMessage(m)};
+  let last=0;
+  if(bc)bc.onmessage=e=>{const d=e.data||{};if(d.t==='state'){last=Date.now();$('musList').dataset.now=d.track||'';drawMus();$('queue').textContent=d.busy?`En cours : ${d.busy}${d.queue?` · ${d.queue} en attente`:''}`:(d.queue?`${d.queue} en attente`:'Rien en cours')}};
+  setInterval(()=>{const ok=Date.now()-last<5000;$('conn').textContent=ok?'Écran du live ouvert ✔':'Écran du live fermé';$('conn').className='st '+(ok?'ok':'no')},1000);
+  $('open').onclick=()=>{const w=window.open(location.href.split('#')[0]+'#ecran','quizdin_chaton','width=480,height=860');if(!w)alert('Autorise les fenêtres pop-up pour ce site.')};
+
+  function play(i){const a=cfg.actions[i];if(!a)return;
+    const who=$('who').value.trim().replace(/^@+/,'');
+    let b=null;if($('showBanner').checked)b=who?[a.gift?`Merci pour le cadeau ${a.gift}`:'Merci pour le cadeau',who]:[a.gift?`Merci pour le cadeau ${a.gift}`:'Merci !',a.name];
+    send({t:'play',id:a.id,banner:b});$('who').value='';
+    if(Date.now()-last>5000)$('queue').textContent='⚠ Ouvre d\'abord l\'écran du live'}
+
+  function draw(){
+    $('grid').innerHTML=cfg.actions.map((a,i)=>`<div class="card" data-i="${i}">
+      <button class="play" data-play="${i}">${esc(a.name||'Action')}<small>${a.gift?esc(a.gift)+' · ':''}touche ${i<9?i+1:'–'}</small></button>
+      <input type="text" data-f="name" value="${esc(a.name)}" placeholder="Nom de l'action">
+      <input type="text" data-f="gift" value="${esc(a.gift)}" placeholder="Cadeau (ex. Rose)">
+      <div class="row"><label class="file">Changer la vidéo<input type="file" accept="video/*" data-file="${i}"></label><span class="soft">${esc(a.file||(a.src?a.src.replace('videos/',''):'aucune'))}</span></div>
+      <button class="del" data-del="${i}">Supprimer cette action</button></div>`).join('');
+    $('idleName').textContent=cfg.idleName||'fond.mp4 (d\'origine)';
+    $('idleSound').checked=cfg.idleSound;$('actSound').checked=cfg.actSound;$('showMenu').checked=cfg.showMenu;$('showTitle').checked=cfg.showTitle;$('titleTxt').value=cfg.title;$('showBanner').checked=cfg.showBanner}
+  $('grid').onclick=e=>{const p=e.target.closest('[data-play]');if(p){play(+p.dataset.play);return}
+    const d=e.target.closest('[data-del]');if(d){const i=+d.dataset.del;if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Sûr ? Re-clique pour supprimer';return}
+      const a=cfg.actions.splice(i,1)[0];vDel(a.id).catch(()=>{});saveCfg();draw();send({t:'videos'})}};
+  let tT;$('grid').oninput=e=>{const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest('.card').dataset.i;cfg.actions[i][f]=e.target.value;saveCfg();
+    const b=e.target.closest('.card').querySelector('.play');const a=cfg.actions[i];b.innerHTML=`${esc(a.name||'Action')}<small>${a.gift?esc(a.gift)+' · ':''}touche ${i<9?i+1:'–'}</small>`;
+    clearTimeout(tT);tT=setTimeout(()=>send({t:'cfg'}),400)};
+  $('grid').onchange=async e=>{const i=e.target.dataset.file;if(i===undefined)return;const f=e.target.files[0];if(!f)return;
+    const a=cfg.actions[+i];await vPut(a.id,f);a.file=f.name;saveCfg();draw();send({t:'videos'})};
+  $('add').onclick=()=>{cfg.actions.push({id:'a'+Date.now(),name:'Nouvelle action',gift:'',src:''});saveCfg();draw();send({t:'videos'})};
+  $('idleFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;await vPut('idle',f);cfg.idleName=f.name;saveCfg();draw();send({t:'videos'})};
+  $('idleReset').onclick=async()=>{await vDel('idle').catch(()=>{});cfg.idleName='';saveCfg();draw();send({t:'videos'})};
+  for(const k of['idleSound','actSound','showMenu','showTitle','showBanner'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg();send({t:'cfg'})};
+  $('titleTxt').oninput=e=>{cfg.title=e.target.value;saveCfg();clearTimeout(tT);tT=setTimeout(()=>send({t:'cfg'}),400)};
+  $('clear').onclick=()=>send({t:'clear'});
+  function drawMus(){const n=cfg.musicNames||[],now=$('musList').dataset.now;$('musList').textContent=n.length?`${n.length} musique${n.length>1?'s':''} : ${n.join(' · ')}${now?` — en cours : ${now}`:''}`:'Aucune musique choisie'}
+  $('musFile').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;await vPut('music',fs);cfg.musicNames=fs.map(f=>f.name.replace(/\.[^.]+$/,''));saveCfg();drawMus();send({t:'music',cmd:'reload'});e.target.value=''};
+  $('musDel').onclick=async()=>{await vDel('music').catch(()=>{});cfg.musicNames=[];saveCfg();drawMus();send({t:'music',cmd:'reload'})};
+  $('musPlay').onclick=()=>send({t:'music',cmd:'toggle'});$('musNext').onclick=()=>send({t:'music',cmd:'next'});
+  $('musicVol').value=cfg.musicVol;$('musicVol').oninput=e=>{cfg.musicVol=+e.target.value;saveCfg();send({t:'cfg'})};
+  $('musicOn').checked=cfg.musicOn;$('duck').checked=cfg.duck;
+  for(const k of['musicOn','duck'])$(k).onchange=e=>{cfg[k]=e.target.checked;saveCfg();send({t:'cfg'})};
+  drawMus();
+  $('who').onkeydown=e=>{if(e.key==='Escape')e.target.blur()};
+  addEventListener('keydown',e=>{if(e.target.matches('input'))return;
+    if(/^[1-9]$/.test(e.key)){play(+e.key-1)}else if(e.key==='p'||e.key==='P'){e.preventDefault();$('who').focus()}});
+  draw();
+}
+}
+</script>
+</body>
+</html>
